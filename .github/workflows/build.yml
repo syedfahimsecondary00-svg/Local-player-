@@ -11,7 +11,25 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Unzip project
-        run: unzip -q -o LocalPlayer.zip
+        run: |
+          echo "Files in repo:"
+          ls -la
+          ZIP=$(find . -name "*.zip" -not -path "./.git/*" | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "ERROR: repo-te kono zip file nei"
+            exit 1
+          fi
+          echo "Using zip: $ZIP"
+          mkdir -p project
+          unzip -q -o "$ZIP" -d project
+          SETTINGS=$(find project -name "settings.gradle.kts" | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: zip-er bhitore settings.gradle.kts nei"
+            exit 1
+          fi
+          ROOT=$(dirname "$SETTINGS")
+          echo "Project root: $ROOT"
+          echo "PROJECT_DIR=$ROOT" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v5
         with:
@@ -21,14 +39,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-          build-root-directory: LocalPlayer
+          build-root-directory: ${{ env.PROJECT_DIR }}
 
       - name: Build release APK
-        working-directory: LocalPlayer
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle assembleRelease --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
           name: LocalPlayer-apk
-          path: LocalPlayer/app/build/outputs/apk/release/*.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
